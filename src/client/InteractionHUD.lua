@@ -162,12 +162,36 @@ function InteractionHUD.showCookingBar(equipmentId, foodName, cookTime)
     fillCorner.CornerRadius = UDim.new(0, 4)
     fillCorner.Parent = barFill
 
-    -- Animate fill
+    -- Glow stroke around bar during cooking
+    local barGlow = Instance.new("UIStroke")
+    barGlow.Color = Color3.fromRGB(255, 180, 50)
+    barGlow.Thickness = 1.5
+    barGlow.Transparency = 0.4
+    barGlow.Parent = barBg
+
+    -- Animate fill with color transition (orange -> green)
     local tween = TweenService:Create(barFill,
         TweenInfo.new(cookTime, Enum.EasingStyle.Linear),
         { Size = UDim2.new(1, 0, 1, 0) }
     )
     tween:Play()
+
+    -- Color gradient animation: orange → yellow → green
+    task.spawn(function()
+        local startTime = tick()
+        while barFill and barFill.Parent do
+            local elapsed = tick() - startTime
+            local pct = math.clamp(elapsed / cookTime, 0, 1)
+            -- Lerp from orange (255,160,30) to green (80,200,80)
+            local r = 255 + (80 - 255) * pct
+            local g = 160 + (200 - 160) * pct
+            local b = 30 + (80 - 30) * pct
+            barFill.BackgroundColor3 = Color3.fromRGB(r, g, b)
+            barGlow.Color = Color3.fromRGB(r, g, b)
+            if pct >= 1 then break end
+            task.wait(0.1)
+        end
+    end)
 
     activeCookBars[equipmentId] = container
 end
@@ -182,18 +206,25 @@ end
 function InteractionHUD.cookComplete(equipmentId, foodName)
     InteractionHUD.removeCookingBar(equipmentId)
 
-    -- Quick flash notification
+    -- Quick flash notification with scale pop animation
     local flash = Instance.new("Frame")
     flash.Name = "CookDone"
     flash.Size = UDim2.new(1, 0, 0, 30)
-    flash.BackgroundColor3 = Color3.fromRGB(50, 180, 50)
-    flash.BackgroundTransparency = 0.3
+    flash.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+    flash.BackgroundTransparency = 0.2
     flash.BorderSizePixel = 0
+    flash.AnchorPoint = Vector2.new(0.5, 0.5)
+    flash.Position = UDim2.new(0.5, 0, 0.5, 0)
     flash.Parent = cookingFrame
 
     local flashCorner = Instance.new("UICorner")
     flashCorner.CornerRadius = UDim.new(0, 6)
     flashCorner.Parent = flash
+
+    local flashGlow = Instance.new("UIStroke")
+    flashGlow.Color = Color3.fromRGB(100, 255, 100)
+    flashGlow.Thickness = 2
+    flashGlow.Parent = flash
 
     local label = Instance.new("TextLabel")
     label.Size = UDim2.new(1, 0, 1, 0)
@@ -204,8 +235,25 @@ function InteractionHUD.cookComplete(equipmentId, foodName)
     label.Font = Enum.Font.GothamBold
     label.Parent = flash
 
+    -- Pop-in scale animation
+    flash.Size = UDim2.new(0.6, 0, 0, 20)
+    local popTween = TweenService:Create(flash,
+        TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+        { Size = UDim2.new(1, 0, 0, 35) }
+    )
+    popTween:Play()
+
     task.delay(3, function()
-        if flash and flash.Parent then flash:Destroy() end
+        if flash and flash.Parent then
+            local fadeTween = TweenService:Create(flash,
+                TweenInfo.new(0.5, Enum.EasingStyle.Quad),
+                { BackgroundTransparency = 1, Size = UDim2.new(0.8, 0, 0, 25) }
+            )
+            fadeTween:Play()
+            fadeTween.Completed:Connect(function()
+                if flash and flash.Parent then flash:Destroy() end
+            end)
+        end
     end)
 end
 

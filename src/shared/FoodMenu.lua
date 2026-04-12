@@ -21,7 +21,7 @@ FoodMenu.Items = {
     {
         id = "sandwich",
         name = "Sandwich",
-        requiredEquipment = "counter",
+        requiredEquipment = "sandwich_station",
         cookTime = 4,
         sellPrice = 12,
         color = Color3.fromRGB(210, 180, 100),
@@ -37,7 +37,7 @@ FoodMenu.Items = {
     {
         id = "salad",
         name = "Salad",
-        requiredEquipment = "counter",
+        requiredEquipment = "salad_bar",
         cookTime = 3,
         sellPrice = 10,
         color = Color3.fromRGB(80, 180, 60),
@@ -107,6 +107,24 @@ FoodMenu.Items = {
         cookTime = 6,
         sellPrice = 12,
         color = Color3.fromRGB(200, 170, 100),
+    },
+
+    -- New station foods
+    {
+        id = "panini",
+        name = "Panini",
+        requiredEquipment = "sandwich_station",
+        cookTime = 5,
+        sellPrice = 15,
+        color = Color3.fromRGB(190, 150, 70),
+    },
+    {
+        id = "fruit_bowl",
+        name = "Fruit Bowl",
+        requiredEquipment = "salad_bar",
+        cookTime = 3,
+        sellPrice = 13,
+        color = Color3.fromRGB(230, 100, 140),
     },
 }
 

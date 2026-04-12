@@ -194,7 +194,8 @@ local function onPlayerRemoving(player)
     IncomeGenerator.stopForPlayer(player)
     if StaffManager then pcall(StaffManager.onPlayerLeft, player) end
     TycoonManager.onPlayerLeft(player) -- This also notifies CustomerManager
-    DataStoreHandler.saveData(player)
+    DataStoreHandler.cancelQueuedSave(player) -- Cancel pending debounced save
+    DataStoreHandler.saveData(player)          -- Immediate final save
     DataStoreHandler.cleanup(player)
 
     -- Clear rate limit entries
@@ -227,6 +228,7 @@ Remotes.PurchaseEquipment.OnServerEvent:Connect(function(player, equipmentId)
     if #equipmentId > 50 then return end
     if isRateLimited(player, "purchase", 0.5) then return end
     TycoonManager.handlePurchase(player, equipmentId)
+    DataStoreHandler.queueSave(player)
     -- Check achievements after purchase
     if AchievementManager then
         task.delay(0.5, function()
@@ -241,6 +243,7 @@ Remotes.RequestRebirth.OnServerEvent:Connect(function(player)
     if isRateLimited(player, "rebirth", 2) then return end
     TycoonManager.handleRebirth(player)
     if StaffManager then pcall(StaffManager.onRebirth, player) end
+    DataStoreHandler.queueSave(player)
     -- Check achievements after rebirth
     if AchievementManager then
         task.delay(0.5, function()
@@ -296,6 +299,7 @@ Remotes.RedeemCode.OnServerEvent:Connect(function(player, code)
 
     Remotes.UpdateMoney:FireClient(player, data.money, codeData.reward)
     Remotes.NotifyPlayer:FireClient(player, codeData.description .. " +$" .. codeData.reward)
+    DataStoreHandler.queueSave(player)
 end)
 
 -- Stats request
@@ -322,6 +326,7 @@ Remotes.HireStaff.OnServerEvent:Connect(function(player, equipmentId)
     if #equipmentId > 50 then return end
     if isRateLimited(player, "hire_staff", 1) then return end
     StaffManager.hireStaff(player, equipmentId)
+    DataStoreHandler.queueSave(player)
     if AchievementManager then
         task.delay(0.5, function()
             if player.Parent then
@@ -355,7 +360,11 @@ task.spawn(function()
         task.wait(60)
         for _, player in ipairs(Players:GetPlayers()) do
             task.spawn(function()
-                DataStoreHandler.saveData(player)
+                -- Only save players with changed data
+                if DataStoreHandler.isDirty(player) then
+                    DataStoreHandler.cancelQueuedSave(player)
+                    DataStoreHandler.saveData(player)
+                end
                 if AchievementManager then
                     pcall(AchievementManager.checkAll, player)
                 end
@@ -369,12 +378,7 @@ end)
 -- ============================================================
 
 game:BindToClose(function()
-    for _, player in ipairs(Players:GetPlayers()) do
-        task.spawn(function()
-            DataStoreHandler.saveData(player)
-        end)
-    end
-    task.wait(3)
+    DataStoreHandler.saveAllPlayers(Players)
 end)
 
 print("[RestaurantTycoon] Server initialized!")

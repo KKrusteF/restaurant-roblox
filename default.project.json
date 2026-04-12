@@ -12,6 +12,12 @@
             "$className": "ReplicatedStorage",
             "Modules": {
                 "$path": "src/shared"
+            },
+            "Models": {
+                "$path": "assets/models"
+            },
+            "FoodModels": {
+                "$path": "assets/food_models"
             }
         },
         "StarterPlayer": {

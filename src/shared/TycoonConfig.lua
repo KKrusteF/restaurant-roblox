@@ -57,6 +57,8 @@ TycoonConfig.Equipment = {
     { id = "fridge",         name = "Refrigerator",    price = 1500,   income = 12,  tier = 1, category = "Kitchen",  modelSize = {1, 1} },
     { id = "sink",           name = "Sink",            price = 1800,   income = 10,  tier = 1, category = "Kitchen",  modelSize = {1, 1} },
     { id = "small_table_2",  name = "Small Table 2",   price = 2000,   income = 8,   tier = 1, category = "Dining",   modelSize = {1, 1} },
+    { id = "sandwich_station", name = "Sandwich Station", price = 2200, income = 12,  tier = 1, category = "Kitchen",  modelSize = {1, 1} },
+    { id = "salad_bar",     name = "Salad Bar",       price = 2500,   income = 11,  tier = 1, category = "Kitchen",  modelSize = {1, 1} },
 
     -- Tier 2: Expanded ($3,000 - $15,000)
     { id = "oven",           name = "Oven",            price = 3000,   income = 20,  tier = 2, category = "Kitchen",  modelSize = {1, 1} },
@@ -103,11 +105,62 @@ end
 -- POSITION HELPERS
 -- ==========================================================
 
--- Equipment placement: 5-column grid on the plot
+-- Equipment placement: kitchen in back (Z > 0), dining in front (Z < 0)
+-- Decor along walls, upgrades in special positions
+-- Plot is 60x60 studs, centered. X range: -30..30, Z range: -30..30
+-- Kitchen zone: Z = 6..24   Dining zone: Z = -24..-6
+local equipmentOffsets = {
+    -- === TIER 1 ===
+    -- Kitchen row (back, Z = 20)
+    [1]  = Vector3.new(-20, 0,  20),  -- counter
+    [2]  = Vector3.new(-10, 0,  20),  -- cash_register
+    [4]  = Vector3.new(  0, 0,  20),  -- stove
+    [5]  = Vector3.new( 10, 0,  20),  -- fridge
+
+    -- Kitchen row 2 (Z = 12)
+    [6]  = Vector3.new(-20, 0,  12),  -- sink
+    [8]  = Vector3.new(-10, 0,  12),  -- sandwich_station
+    [9]  = Vector3.new(  0, 0,  12),  -- salad_bar
+
+    -- Dining (front, Z = -12 and -20)
+    [3]  = Vector3.new(-12, 0, -12),  -- small_table_1
+    [7]  = Vector3.new( 12, 0, -12),  -- small_table_2
+
+    -- === TIER 2 ===
+    -- Kitchen row 3 (Z = 20, right side)
+    [10] = Vector3.new( 20, 0,  20),  -- oven
+    [11] = Vector3.new( 20, 0,  12),  -- grill
+    [12] = Vector3.new( 10, 0,  12),  -- fryer
+
+    -- Kitchen row 4 (Z = 6)
+    [14] = Vector3.new(-20, 0,  6),   -- drinks_machine
+    [15] = Vector3.new(-10, 0,  6),   -- prep_station
+    [16] = Vector3.new(  4, 0,  6),   -- freezer (2x1)
+    [17] = Vector3.new( 18, 0,  6),   -- dishwasher
+
+    -- Dining (front)
+    [13] = Vector3.new(  0, 0, -20),  -- table_set_1 (2x1)
+
+    -- === TIER 3 ===
+    -- Dining
+    [18] = Vector3.new(-14, 0, -20),  -- booth_seats (2x1)
+    [22] = Vector3.new( 14, 0, -20),  -- vip_area (2x2)
+
+    -- Decor along walls
+    [19] = Vector3.new(  0, 8,  28),  -- neon_sign (2x1) — on back wall
+    [20] = Vector3.new(-24, 0,  -4),  -- jukebox (1x1) — left wall
+    [21] = Vector3.new( 24, 0,  -4),  -- fountain (2x1) — right wall area
+    [23] = Vector3.new( 24, 0, -14),  -- aquarium (2x1) — right wall
+
+    -- === TIER 4 ===
+    [24] = Vector3.new(  0, 13,  0),  -- chandelier (1x1) — hung from ceiling
+    [25] = Vector3.new(  0, 8,   0),  -- second_floor (2x2) — elevated platform
+    [26] = Vector3.new(  0, 16,  0),  -- rooftop_dining (2x2) — above 2nd floor
+    [27] = Vector3.new(  0, 0, -35),  -- drive_through (2x2) — outside front
+}
+
 function TycoonConfig.getEquipmentOffset(order)
-    local col = (order - 1) % 5
-    local row = math.floor((order - 1) / 5)
-    return Vector3.new(-20 + col * 10, 0, -16 + row * 8)
+    return equipmentOffsets[order] or Vector3.new(0, 0, 0)
 end
 
 -- Purchase buttons: line along the left side of plot

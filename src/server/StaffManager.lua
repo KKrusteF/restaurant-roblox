@@ -8,6 +8,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local TycoonConfig = require(Modules.TycoonConfig)
@@ -19,12 +20,152 @@ local StaffManager = {}
 
 -- State
 local activeStaff = {}   -- [userId] = { [equipmentId] = staffCoroutine }
+local staffModels = {}    -- [userId] = { [equipmentId] = Model }
 local STAFF_COOK_MULT = 0.7   -- Staff earns 70% of sell price
 local STAFF_COOK_DELAY = 2    -- Extra seconds added to cook time for staff
 
 -- Base cost to hire staff for equipment
 local function getStaffCost(equipData)
     return math.floor(equipData.price * 1.5) + 5000
+end
+
+-- Create a visual chef NPC near the equipment
+local function createStaffModel(plot, equipmentId)
+    local equipment = plot:FindFirstChild("Equipment")
+    if not equipment then return nil end
+    local equipModel = equipment:FindFirstChild(equipmentId)
+    if not equipModel or not equipModel.PrimaryPart then return nil end
+
+    local pos = equipModel.PrimaryPart.Position + Vector3.new(-2.5, 0, 0)
+
+    local model = Instance.new("Model")
+    model.Name = "Staff_" .. equipmentId
+
+    local skinColor = Color3.fromRGB(225, 190, 150)
+    local whiteColor = Color3.fromRGB(240, 240, 240)
+
+    -- Torso (white chef coat)
+    local torso = Instance.new("Part")
+    torso.Name = "Torso"
+    torso.Size = Vector3.new(2, 2, 1)
+    torso.Position = pos + Vector3.new(0, 3, 0)
+    torso.Anchored = true
+    torso.CanCollide = false
+    torso.Material = Enum.Material.SmoothPlastic
+    torso.Color = whiteColor
+    torso.Parent = model
+
+    -- Head
+    local head = Instance.new("Part")
+    head.Name = "Head"
+    head.Size = Vector3.new(1.2, 1.2, 1.2)
+    head.Position = pos + Vector3.new(0, 4.6, 0)
+    head.Anchored = true
+    head.CanCollide = false
+    head.Material = Enum.Material.SmoothPlastic
+    head.Color = skinColor
+    head.Parent = model
+
+    local headMesh = Instance.new("SpecialMesh")
+    headMesh.MeshType = Enum.MeshType.Head
+    headMesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+    headMesh.Parent = head
+
+    -- Face
+    local face = Instance.new("Decal")
+    face.Name = "face"
+    face.Face = Enum.NormalId.Front
+    face.Texture = "rbxassetid://144080495"
+    face.Parent = head
+
+    -- Chef hat (white tall cylinder on head)
+    local hat = Instance.new("Part")
+    hat.Name = "ChefHat"
+    hat.Size = Vector3.new(1.4, 1.5, 1.4)
+    hat.Position = pos + Vector3.new(0, 5.9, 0)
+    hat.Anchored = true
+    hat.CanCollide = false
+    hat.Material = Enum.Material.SmoothPlastic
+    hat.Color = whiteColor
+    hat.Parent = model
+
+    -- Hat brim
+    local brim = Instance.new("Part")
+    brim.Name = "HatBrim"
+    brim.Size = Vector3.new(1.8, 0.2, 1.8)
+    brim.Position = pos + Vector3.new(0, 5.2, 0)
+    brim.Anchored = true
+    brim.CanCollide = false
+    brim.Material = Enum.Material.SmoothPlastic
+    brim.Color = whiteColor
+    brim.Parent = model
+
+    -- Apron (thin white part in front of torso)
+    local apron = Instance.new("Part")
+    apron.Name = "Apron"
+    apron.Size = Vector3.new(1.6, 2.5, 0.15)
+    apron.Position = pos + Vector3.new(0, 2.5, -0.6)
+    apron.Anchored = true
+    apron.CanCollide = false
+    apron.Material = Enum.Material.SmoothPlastic
+    apron.Color = whiteColor
+    apron.Parent = model
+
+    -- Arms (skin color)
+    for _, xOff in ipairs({-1.3, 1.3}) do
+        local arm = Instance.new("Part")
+        arm.Name = "Arm"
+        arm.Size = Vector3.new(0.8, 1.8, 0.8)
+        arm.Position = pos + Vector3.new(xOff, 3, 0)
+        arm.Anchored = true
+        arm.CanCollide = false
+        arm.Material = Enum.Material.SmoothPlastic
+        arm.Color = skinColor
+        arm.Parent = model
+    end
+
+    -- Legs (dark pants)
+    for _, xOff in ipairs({-0.5, 0.5}) do
+        local leg = Instance.new("Part")
+        leg.Name = "Leg"
+        leg.Size = Vector3.new(0.9, 2, 0.9)
+        leg.Position = pos + Vector3.new(xOff, 1, 0)
+        leg.Anchored = true
+        leg.CanCollide = false
+        leg.Material = Enum.Material.SmoothPlastic
+        leg.Color = Color3.fromRGB(40, 40, 50)
+        leg.Parent = model
+    end
+
+    -- Name tag above head
+    local billboard = Instance.new("BillboardGui")
+    billboard.Size = UDim2.new(0, 100, 0, 30)
+    billboard.StudsOffset = Vector3.new(0, 4, 0)
+    billboard.AlwaysOnTop = false
+    billboard.Parent = head
+
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 1, 0)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.TextColor3 = Color3.new(1, 1, 1)
+    nameLabel.TextStrokeTransparency = 0.3
+    nameLabel.Text = "👨‍🍳 Chef"
+    nameLabel.TextScaled = true
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.Parent = billboard
+
+    model.PrimaryPart = torso
+
+    -- Place in a StaffModels folder on the plot
+    local staffFolder = plot:FindFirstChild("StaffModels")
+    if not staffFolder then
+        staffFolder = Instance.new("Folder")
+        staffFolder.Name = "StaffModels"
+        staffFolder.Parent = plot
+    end
+    model.Parent = staffFolder
+
+    return model
 end
 
 function StaffManager.init()
@@ -85,10 +226,22 @@ function StaffManager.hireStaff(player, equipmentId)
     moneyValue.Value = moneyValue.Value - cost
     data.money = moneyValue.Value
     table.insert(data.hiredStaff, equipmentId)
+    DataStoreHandler.markDirty(player)
 
     Remotes.UpdateMoney:FireClient(player, moneyValue.Value)
     Remotes.NotifyPlayer:FireClient(player,
         "👨‍🍳 Staff hired for " .. equipData.name .. "! Auto-cooking at 70% efficiency.")
+
+    -- Spawn visible chef model
+    local TycoonManager = require(script.Parent.TycoonManager)
+    local plot = TycoonManager.getPlayerPlot(player)
+    if plot then
+        if not staffModels[userId] then staffModels[userId] = {} end
+        local model = createStaffModel(plot, equipmentId)
+        if model then
+            staffModels[userId][equipmentId] = model
+        end
+    end
 
     -- Start auto-cook loop for this equipment
     StaffManager.startStaffLoop(player, equipmentId)
@@ -158,23 +311,51 @@ function StaffManager.startStaffLoop(player, equipmentId)
 end
 
 function StaffManager.startAllStaff(player)
+    local userId = player.UserId
     local DataStoreHandler = require(script.Parent.DataStoreHandler)
     local data = DataStoreHandler.getData(player)
     if not data or not data.hiredStaff then return end
 
+    local TycoonManager = require(script.Parent.TycoonManager)
+    local plot = TycoonManager.getPlayerPlot(player)
+
     for _, equipmentId in ipairs(data.hiredStaff) do
         StaffManager.startStaffLoop(player, equipmentId)
+
+        -- Spawn chef model
+        if plot then
+            if not staffModels[userId] then staffModels[userId] = {} end
+            if not staffModels[userId][equipmentId] then
+                local model = createStaffModel(plot, equipmentId)
+                if model then
+                    staffModels[userId][equipmentId] = model
+                end
+            end
+        end
+    end
+end
+
+local function cleanupStaffModels(userId)
+    if staffModels[userId] then
+        for _, model in pairs(staffModels[userId]) do
+            if model and model.Parent then
+                model:Destroy()
+            end
+        end
+        staffModels[userId] = nil
     end
 end
 
 function StaffManager.onPlayerLeft(player)
     local userId = player.UserId
     activeStaff[userId] = nil
+    cleanupStaffModels(userId)
 end
 
 function StaffManager.onRebirth(player)
     local userId = player.UserId
     activeStaff[userId] = nil
+    cleanupStaffModels(userId)
     -- hiredStaff is cleared with data reset
 end
 

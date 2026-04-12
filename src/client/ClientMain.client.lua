@@ -106,10 +106,7 @@ end)
 -- Rebirth complete
 Remotes.RebirthComplete.OnClientEvent:Connect(function(level, multiplier)
     MainHUD.updateRebirths(level)
-    MainHUD.showNotification(
-        "REBIRTH " .. level .. "! Income: " .. multiplier .. "x",
-        Color3.fromRGB(255, 215, 0)
-    )
+    MainHUD.showRebirthCelebration(level, multiplier)
 end)
 
 -- General notification
@@ -179,32 +176,17 @@ end)
 
 -- Achievement unlocked
 Remotes.AchievementUnlocked.OnClientEvent:Connect(function(achievement)
-    MainHUD.showNotification(
-        achievement.icon .. " Achievement: " .. achievement.name .. "!",
-        Color3.fromRGB(255, 215, 0)
-    )
-    if achievement.reward > 0 then
-        MainHUD.showNotification(
-            "Reward: +$" .. achievement.reward,
-            Color3.fromRGB(100, 255, 100)
-        )
-    end
+    MainHUD.showAchievementPopup(achievement)
 end)
 
 -- Rush hour started
 Remotes.RushHourStarted.OnClientEvent:Connect(function(duration)
-    MainHUD.showNotification(
-        "🍽️ LUNCH RUSH! Double customers for " .. duration .. "s!",
-        Color3.fromRGB(255, 100, 50)
-    )
+    MainHUD.showRushHour(duration)
 end)
 
 -- Rush hour ended
 Remotes.RushHourEnded.OnClientEvent:Connect(function()
-    MainHUD.showNotification(
-        "Lunch Rush ended. Great work!",
-        Color3.fromRGB(200, 200, 200)
-    )
+    MainHUD.endRushHour()
 end)
 
 -- ============================================================

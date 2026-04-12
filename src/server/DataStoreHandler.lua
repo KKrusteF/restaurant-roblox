@@ -32,6 +32,8 @@ local DataStoreHandler = {}
 -- In-memory cache
 local playerDataCache = {} -- [userId] = data
 local dataLoaded = {}      -- [userId] = true
+local dirtyPlayers = {}    -- [userId] = true (data changed since last save)
+local pendingSaves = {}    -- [userId] = thread (debounce timer for queued save)
 
 -- ============================================================
 -- HELPERS
@@ -126,6 +128,8 @@ end
 -- SAVE
 -- ============================================================
 
+local SAVE_DEBOUNCE = 7 -- seconds between queued saves per player
+
 function DataStoreHandler.saveData(player)
     local userId = player.UserId
     if not dataLoaded[userId] then return false end
@@ -146,12 +150,19 @@ function DataStoreHandler.saveData(player)
 
     if not DataStore then return false end
 
+    -- Snapshot the data to avoid mutations during async write
+    local snapshot = deepCopy(data)
+
     for attempt = 1, MAX_RETRIES do
         local success, result = pcall(function()
-            DataStore:SetAsync(key, data)
+            DataStore:UpdateAsync(key, function()
+                return snapshot
+            end)
         end)
 
         if success then
+            dirtyPlayers[userId] = nil
+            print("[DataStore] Saved data for " .. player.Name)
             return true
         else
             warn("[DataStore] Save attempt " .. attempt .. " failed for " .. player.Name .. ": " .. tostring(result))
@@ -162,6 +173,77 @@ function DataStoreHandler.saveData(player)
     end
 
     return false
+end
+
+-- ============================================================
+-- DIRTY TRACKING & QUEUED SAVE
+-- ============================================================
+
+function DataStoreHandler.markDirty(player)
+    if not player then return end
+    local userId = player.UserId
+    if dataLoaded[userId] then
+        dirtyPlayers[userId] = true
+    end
+end
+
+function DataStoreHandler.isDirty(player)
+    return dirtyPlayers[player.UserId] == true
+end
+
+-- Debounced save: schedules a save after SAVE_DEBOUNCE seconds.
+-- If called again before the timer fires, the timer resets.
+function DataStoreHandler.queueSave(player)
+    local userId = player.UserId
+    if not dataLoaded[userId] then return end
+
+    dirtyPlayers[userId] = true
+
+    -- Cancel existing pending save timer
+    if pendingSaves[userId] then
+        task.cancel(pendingSaves[userId])
+        pendingSaves[userId] = nil
+    end
+
+    pendingSaves[userId] = task.delay(SAVE_DEBOUNCE, function()
+        pendingSaves[userId] = nil
+        if player.Parent and dataLoaded[userId] then
+            DataStoreHandler.saveData(player)
+        end
+    end)
+end
+
+-- Cancel any pending queued save (used before immediate save on leave)
+function DataStoreHandler.cancelQueuedSave(player)
+    local userId = player.UserId
+    if pendingSaves[userId] then
+        task.cancel(pendingSaves[userId])
+        pendingSaves[userId] = nil
+    end
+end
+
+-- Save all players and wait for completion (used in BindToClose)
+function DataStoreHandler.saveAllPlayers(Players)
+    local threads = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        DataStoreHandler.cancelQueuedSave(player)
+        table.insert(threads, task.spawn(function()
+            DataStoreHandler.saveData(player)
+        end))
+    end
+    -- Wait up to 25 seconds for all saves (BindToClose has 30s limit)
+    local start = os.clock()
+    while os.clock() - start < 25 do
+        local allDone = true
+        for _, p in ipairs(Players:GetPlayers()) do
+            if dirtyPlayers[p.UserId] then
+                allDone = false
+                break
+            end
+        end
+        if allDone then break end
+        task.wait(0.5)
+    end
 end
 
 -- ============================================================
@@ -178,8 +260,11 @@ end
 
 function DataStoreHandler.cleanup(player)
     local userId = player.UserId
+    DataStoreHandler.cancelQueuedSave(player)
     playerDataCache[userId] = nil
     dataLoaded[userId] = nil
+    dirtyPlayers[userId] = nil
+    pendingSaves[userId] = nil
 end
 
 return DataStoreHandler

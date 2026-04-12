@@ -193,6 +193,7 @@ function AchievementManager.checkAll(player)
             if success and result then
                 -- Achievement unlocked!
                 table.insert(data.achievements, achievement.id)
+                DataStoreHandler.markDirty(player)
 
                 -- Award money
                 if achievement.reward > 0 then

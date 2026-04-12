@@ -68,6 +68,7 @@ function IncomeGenerator.startForPlayer(player)
             if data then
                 data.money = moneyValue.Value
                 data.totalEarned = (data.totalEarned or 0) + income
+                DataStoreHandler.markDirty(player)
             end
 
             -- Notify client for visual feedback

@@ -351,6 +351,41 @@ function MainHUD.init()
             end
         end
     end)
+
+    -- ==============================
+    -- BUTTON HOVER EFFECTS
+    -- ==============================
+    local function addHoverEffect(button)
+        local origSize = button.Size
+        local hoverSize = UDim2.new(
+            origSize.X.Scale, origSize.X.Offset + 8,
+            origSize.Y.Scale, origSize.Y.Offset + 6
+        )
+        local strokeObj = button:FindFirstChildOfClass("UIStroke")
+
+        button.MouseEnter:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Size = hoverSize,
+            }):Play()
+            if strokeObj then
+                TweenService:Create(strokeObj, TweenInfo.new(0.15), { Thickness = 3 }):Play()
+            end
+        end)
+
+        button.MouseLeave:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Size = origSize,
+            }):Play()
+            if strokeObj then
+                TweenService:Create(strokeObj, TweenInfo.new(0.15), { Thickness = 2 }):Play()
+            end
+        end)
+    end
+
+    addHoverEffect(rebirthBtn)
+    addHoverEffect(shopBtn)
+    addHoverEffect(codesBtn)
+    addHoverEffect(statsBtn)
 end
 
 -- ============================================================
@@ -761,6 +796,368 @@ function MainHUD.connectShopButton(callback)
     if shopBtn then
         shopBtn.MouseButton1Click:Connect(callback)
     end
+end
+
+-- ============================================================
+-- REBIRTH CELEBRATION
+-- ============================================================
+
+function MainHUD.showRebirthCelebration(level, multiplier)
+    if not screenGui then return end
+
+    -- Remove existing
+    local existing = screenGui:FindFirstChild("RebirthCelebration")
+    if existing then existing:Destroy() end
+
+    local overlay = Instance.new("Frame")
+    overlay.Name = "RebirthCelebration"
+    overlay.Size = UDim2.new(1, 0, 1, 0)
+    overlay.BackgroundColor3 = Color3.fromRGB(40, 30, 0)
+    overlay.BackgroundTransparency = 0.4
+    overlay.BorderSizePixel = 0
+    overlay.Parent = screenGui
+
+    -- Screen flash (white → fade)
+    local flash = Instance.new("Frame")
+    flash.Size = UDim2.new(1, 0, 1, 0)
+    flash.BackgroundColor3 = Color3.new(1, 1, 1)
+    flash.BackgroundTransparency = 0
+    flash.BorderSizePixel = 0
+    flash.Parent = overlay
+
+    TweenService:Create(flash, TweenInfo.new(0.4, Enum.EasingStyle.Quad), {
+        BackgroundTransparency = 1,
+    }):Play()
+
+    -- Title: "⭐ REBIRTH X!"
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.Size = UDim2.new(0.6, 0, 0, 70)
+    title.Position = UDim2.new(0.2, 0, 0.3, 0)
+    title.AnchorPoint = Vector2.new(0, 0.5)
+    title.BackgroundTransparency = 1
+    title.Text = "⭐ REBIRTH " .. tostring(level) .. "!"
+    title.TextColor3 = Color3.fromRGB(255, 215, 0)
+    title.TextScaled = true
+    title.Font = Enum.Font.FredokaOne
+    title.TextStrokeTransparency = 0.3
+    title.TextStrokeColor3 = Color3.fromRGB(120, 80, 0)
+    title.Parent = overlay
+
+    -- Scale-pop animation
+    title.Size = UDim2.new(0.3, 0, 0, 35)
+    title.Position = UDim2.new(0.35, 0, 0.3, 0)
+    TweenService:Create(title, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0.7, 0, 0, 80),
+        Position = UDim2.new(0.15, 0, 0.3, 0),
+    }):Play()
+
+    -- Subtitle: multiplier
+    local subtitle = Instance.new("TextLabel")
+    subtitle.Size = UDim2.new(0.5, 0, 0, 35)
+    subtitle.Position = UDim2.new(0.25, 0, 0.42, 0)
+    subtitle.BackgroundTransparency = 1
+    subtitle.Text = "Income multiplier: " .. tostring(multiplier) .. "x"
+    subtitle.TextColor3 = Color3.fromRGB(255, 240, 180)
+    subtitle.TextScaled = true
+    subtitle.Font = Enum.Font.GothamBold
+    subtitle.TextTransparency = 1
+    subtitle.Parent = overlay
+
+    -- Fade in subtitle after title pop
+    task.delay(0.4, function()
+        if subtitle and subtitle.Parent then
+            TweenService:Create(subtitle, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
+        end
+    end)
+
+    -- Falling gold confetti
+    task.spawn(function()
+        for i = 1, 25 do
+            local star = Instance.new("TextLabel")
+            star.Size = UDim2.new(0, math.random(16, 28), 0, math.random(16, 28))
+            star.Position = UDim2.new(math.random() * 0.9 + 0.05, 0, -0.05, 0)
+            star.BackgroundTransparency = 1
+            star.Text = (i % 3 == 0) and "✦" or ((i % 3 == 1) and "⭐" or "★")
+            star.TextColor3 = Color3.fromRGB(255, 200 + math.random(0, 55), math.random(0, 80))
+            star.TextScaled = true
+            star.Rotation = math.random(-30, 30)
+            star.Parent = overlay
+
+            TweenService:Create(star, TweenInfo.new(2 + math.random() * 1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(star.Position.X.Scale + (math.random() - 0.5) * 0.1, 0, 1.1, 0),
+                TextTransparency = 0.8,
+                Rotation = star.Rotation + math.random(-60, 60),
+            }):Play()
+
+            if i % 5 == 0 then task.wait(0.05) end
+        end
+    end)
+
+    -- Auto-dismiss after 4 seconds
+    task.delay(4, function()
+        if overlay and overlay.Parent then
+            local fade = TweenService:Create(overlay, TweenInfo.new(0.6), { BackgroundTransparency = 1 })
+            fade:Play()
+            -- Fade all children
+            for _, child in ipairs(overlay:GetChildren()) do
+                if child:IsA("TextLabel") then
+                    TweenService:Create(child, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+                elseif child:IsA("Frame") then
+                    TweenService:Create(child, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+                end
+            end
+            task.delay(0.7, function()
+                if overlay and overlay.Parent then overlay:Destroy() end
+            end)
+        end
+    end)
+end
+
+-- ============================================================
+-- ACHIEVEMENT POPUP
+-- ============================================================
+
+function MainHUD.showAchievementPopup(achievement)
+    if not screenGui then return end
+
+    local panel = Instance.new("Frame")
+    panel.Name = "AchievementPopup"
+    panel.Size = UDim2.new(0, 300, 0, 90)
+    panel.Position = UDim2.new(1, 20, 0.3, 0)
+    panel.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
+    panel.BackgroundTransparency = 0.05
+    panel.BorderSizePixel = 0
+    panel.Parent = screenGui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = panel
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(255, 200, 50)
+    stroke.Thickness = 2
+    stroke.Parent = panel
+
+    -- Gold pulse on stroke
+    local pulseTween = TweenService:Create(stroke,
+        TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        { Thickness = 3.5 }
+    )
+    pulseTween:Play()
+
+    -- Icon (left side)
+    local iconLabel = Instance.new("TextLabel")
+    iconLabel.Size = UDim2.new(0, 55, 0, 55)
+    iconLabel.Position = UDim2.new(0, 10, 0.5, -27)
+    iconLabel.BackgroundTransparency = 1
+    iconLabel.Text = achievement.icon or "🏆"
+    iconLabel.TextScaled = true
+    iconLabel.Parent = panel
+
+    -- Achievement name
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, -80, 0, 24)
+    nameLabel.Position = UDim2.new(0, 70, 0, 10)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = achievement.name or "Achievement"
+    nameLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
+    nameLabel.TextScaled = true
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    nameLabel.Parent = panel
+
+    -- Description
+    local descLabel = Instance.new("TextLabel")
+    descLabel.Size = UDim2.new(1, -80, 0, 18)
+    descLabel.Position = UDim2.new(0, 70, 0, 36)
+    descLabel.BackgroundTransparency = 1
+    descLabel.Text = achievement.description or ""
+    descLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+    descLabel.TextScaled = true
+    descLabel.Font = Enum.Font.Gotham
+    descLabel.TextXAlignment = Enum.TextXAlignment.Left
+    descLabel.Parent = panel
+
+    -- Reward (if > 0)
+    if achievement.reward and achievement.reward > 0 then
+        local rewardLabel = Instance.new("TextLabel")
+        rewardLabel.Size = UDim2.new(1, -80, 0, 18)
+        rewardLabel.Position = UDim2.new(0, 70, 0, 56)
+        rewardLabel.BackgroundTransparency = 1
+        rewardLabel.Text = "+$" .. tostring(achievement.reward)
+        rewardLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+        rewardLabel.TextScaled = true
+        rewardLabel.Font = Enum.Font.GothamBold
+        rewardLabel.TextXAlignment = Enum.TextXAlignment.Left
+        rewardLabel.Parent = panel
+    end
+
+    -- Slide in from right
+    TweenService:Create(panel, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Position = UDim2.new(1, -320, 0.3, 0),
+    }):Play()
+
+    -- Auto-dismiss after 5 seconds
+    task.delay(5, function()
+        if panel and panel.Parent then
+            pulseTween:Cancel()
+            local slideOut = TweenService:Create(panel,
+                TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+                { Position = UDim2.new(1, 20, 0.3, 0) }
+            )
+            slideOut:Play()
+            slideOut.Completed:Connect(function()
+                if panel and panel.Parent then panel:Destroy() end
+            end)
+        end
+    end)
+end
+
+-- ============================================================
+-- RUSH HOUR EFFECTS
+-- ============================================================
+
+local rushOverlay = nil
+
+function MainHUD.showRushHour(duration)
+    if not screenGui then return end
+
+    -- Clean up any existing
+    MainHUD.endRushHour()
+
+    -- Fullscreen overlay with orange pulsing border
+    rushOverlay = Instance.new("Frame")
+    rushOverlay.Name = "RushOverlay"
+    rushOverlay.Size = UDim2.new(1, 0, 1, 0)
+    rushOverlay.BackgroundTransparency = 1
+    rushOverlay.BorderSizePixel = 0
+    rushOverlay.Parent = screenGui
+
+    local borderStroke = Instance.new("UIStroke")
+    borderStroke.Name = "RushBorder"
+    borderStroke.Color = Color3.fromRGB(255, 120, 30)
+    borderStroke.Thickness = 3
+    borderStroke.Transparency = 0
+    borderStroke.Parent = rushOverlay
+
+    -- Pulse the border
+    TweenService:Create(borderStroke,
+        TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        { Transparency = 0.7 }
+    ):Play()
+
+    -- Banner at top
+    local banner = Instance.new("Frame")
+    banner.Name = "RushBanner"
+    banner.Size = UDim2.new(0, 360, 0, 48)
+    banner.Position = UDim2.new(0.5, -180, 0, -60)
+    banner.BackgroundColor3 = Color3.fromRGB(255, 100, 20)
+    banner.BackgroundTransparency = 0.1
+    banner.BorderSizePixel = 0
+    banner.Parent = rushOverlay
+
+    local bannerCorner = Instance.new("UICorner")
+    bannerCorner.CornerRadius = UDim.new(0, 10)
+    bannerCorner.Parent = banner
+
+    local bannerStroke = Instance.new("UIStroke")
+    bannerStroke.Color = Color3.fromRGB(255, 200, 50)
+    bannerStroke.Thickness = 2
+    bannerStroke.Parent = banner
+
+    local bannerText = Instance.new("TextLabel")
+    bannerText.Size = UDim2.new(1, 0, 1, 0)
+    bannerText.BackgroundTransparency = 1
+    bannerText.Text = "🍽️ LUNCH RUSH! Double Customers!"
+    bannerText.TextColor3 = Color3.new(1, 1, 1)
+    bannerText.TextScaled = true
+    bannerText.Font = Enum.Font.GothamBold
+    bannerText.Parent = banner
+
+    -- Drop banner in
+    TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0.5, -180, 0, 85),
+    }):Play()
+
+    -- Timer bar beneath banner
+    local timerBg = Instance.new("Frame")
+    timerBg.Name = "TimerBG"
+    timerBg.Size = UDim2.new(0, 340, 0, 6)
+    timerBg.Position = UDim2.new(0.5, -170, 0, 138)
+    timerBg.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    timerBg.BorderSizePixel = 0
+    timerBg.Parent = rushOverlay
+
+    local timerCorner = Instance.new("UICorner")
+    timerCorner.CornerRadius = UDim.new(0, 3)
+    timerCorner.Parent = timerBg
+
+    local timerFill = Instance.new("Frame")
+    timerFill.Name = "Fill"
+    timerFill.Size = UDim2.new(1, 0, 1, 0)
+    timerFill.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+    timerFill.BorderSizePixel = 0
+    timerFill.Parent = timerBg
+
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(0, 3)
+    fillCorner.Parent = timerFill
+
+    -- Countdown shrink
+    task.spawn(function()
+        local startTime = tick()
+        while timerFill and timerFill.Parent and rushOverlay and rushOverlay.Parent do
+            local elapsed = tick() - startTime
+            local pct = math.clamp(1 - elapsed / duration, 0, 1)
+            timerFill.Size = UDim2.new(pct, 0, 1, 0)
+
+            if pct > 0.5 then
+                timerFill.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+            elseif pct > 0.25 then
+                timerFill.BackgroundColor3 = Color3.fromRGB(220, 200, 50)
+            else
+                timerFill.BackgroundColor3 = Color3.fromRGB(220, 60, 50)
+            end
+
+            if pct <= 0 then break end
+            task.wait(0.3)
+        end
+    end)
+end
+
+function MainHUD.endRushHour()
+    if not rushOverlay or not rushOverlay.Parent then
+        rushOverlay = nil
+        return
+    end
+
+    -- Slide banner up
+    local banner = rushOverlay:FindFirstChild("RushBanner")
+    if banner then
+        TweenService:Create(banner, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+            Position = UDim2.new(0.5, -180, 0, -60),
+        }):Play()
+    end
+
+    -- Fade border
+    local borderStroke = rushOverlay:FindFirstChildOfClass("UIStroke")
+    if borderStroke then
+        TweenService:Create(borderStroke, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+    end
+
+    -- Timer bar fade
+    local timerBg = rushOverlay:FindFirstChild("TimerBG")
+    if timerBg then
+        TweenService:Create(timerBg, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+    end
+
+    task.delay(0.6, function()
+        if rushOverlay and rushOverlay.Parent then
+            rushOverlay:Destroy()
+        end
+        rushOverlay = nil
+    end)
 end
 
 return MainHUD
